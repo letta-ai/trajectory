@@ -1,0 +1,104 @@
+{
+  "records": [
+    {
+      "role": "meta",
+      "source": "acp"
+    },
+    {
+      "role": "user",
+      "content": "Create notes.txt and attach a screenshot.",
+      "timestamp": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "acp_5",
+          "name": "read",
+          "args": "{\"title\":\"Inspect preview\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:00:15.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "acp_5",
+      "content": "Preview ready\n[image]",
+      "ok": true,
+      "timestamp": "2026-01-01T00:00:30.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "tc_pending",
+          "name": "other",
+          "args": "{\"title\":\"Wait for confirmation\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:00:45.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "tc_raw",
+          "name": "execute",
+          "args": "{\"command\":\"echo hi\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:01:00.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "tc_raw",
+      "content": "hi\n",
+      "ok": true,
+      "timestamp": "2026-01-01T00:01:15.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "tc_create",
+          "name": "edit",
+          "args": "{\"title\":\"Create notes.txt\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:01:30.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "tc_create",
+      "content": "diff /workspace/notes.txt\n+++ new\nhello\n\n[terminal: term-1]",
+      "ok": true,
+      "timestamp": "2026-01-01T00:01:45.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Created notes.txt and captured the preview.",
+      "timestamp": "2026-01-01T00:02:00.000Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "invalid_json_line",
+      "message": "Skipped invalid JSON on line 1.",
+      "inputLine": 1
+    },
+    {
+      "code": "noise_record_dropped",
+      "message": "Skipped unsupported ACP event \"session_update\" on line 2.",
+      "inputLine": 2
+    },
+    {
+      "code": "timestamps_synthesized",
+      "message": "Synthesized timestamps for 9 normalized records.",
+      "count": 9
+    }
+  ]
+}

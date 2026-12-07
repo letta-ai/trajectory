@@ -41,6 +41,7 @@ const goldenFixtures = [
 }>;
 
 const additionalInvariantFixtures = [
+  { source: "acp", name: "acp/tool-calls" },
   { source: "atif", name: "atif/tool-calls" },
   { source: "copilot-cli", name: "copilot-cli/tool-calls" },
   { source: "cursor", name: "cursor/tool-calls" },
@@ -90,8 +91,8 @@ describe("canonical invariants", () => {
       const result = normalizeToCanonical({
         source: fixture.source,
         transcript: fixtureText(fixture.name, inputFile),
-        ...(fixture.source === "cursor"
-          ? { sourceContext: { groupId: "cursor-session" } }
+        ...(fixture.source === "cursor" || fixture.source === "acp"
+          ? { sourceContext: { groupId: `${fixture.source}-session` } }
           : {}),
       });
 
@@ -120,7 +121,7 @@ describe("canonical invariants", () => {
 
 describe("new source-native identity", () => {
   for (const fixture of additionalInvariantFixtures.filter(
-    ({ source }) => source !== "cursor",
+    ({ source }) => source !== "cursor" && source !== "acp",
   )) {
     test(fixture.source, () => {
       const inputFile =
@@ -161,6 +162,26 @@ describe("new source-native identity", () => {
         transcript: fixtureText("cursor/tool-calls", "input.jsonl"),
       }),
     ).toThrow(expect.objectContaining({ code: "source_group_required" }));
+  });
+
+  test("ACP uses stable JSONL byte offsets and requires the caller's session id", () => {
+    expect(() =>
+      normalizeToCanonical({
+        source: "acp",
+        transcript: fixtureText("acp/tool-calls", "input.jsonl"),
+      }),
+    ).toThrow(expect.objectContaining({ code: "source_group_required" }));
+
+    const result = normalizeToCanonical({
+      source: "acp",
+      transcript: fixtureText("acp/tool-calls", "input.jsonl"),
+      sourceContext: { groupId: "acp-session" },
+    });
+    const body = result.records.filter((record) => record.record_type !== "meta");
+    expect(body.length).toBeGreaterThan(0);
+    expect(body.every((record) => record.source_identity_kind === "location")).toBe(
+      true,
+    );
   });
 
   test("Gemini CLI messages-only exports require an explicit canonical group", () => {

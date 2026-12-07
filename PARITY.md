@@ -289,3 +289,26 @@ requests, successful results, and structured failed executions
 Sanitized happy-path and cleanup fixtures cover session metadata, native event
 identity, reasoning, linked calls/results, success/failure status, duplicated
 transport events, malformed lines, and unsupported-event diagnostics.
+
+## ACP trajectory JSONL
+
+The ACP adapter was checked against all 26 ACP trajectory JSONL files in the
+FrontierMemory v1.2 corpus using an aggregate-only, privacy-safe audit (event
+types, key signatures, tool kinds, statuses, content item types, and schema
+validation without retaining transcript content, paths, or identifiers).
+
+Observed events comprised `user_message` (52), `agent_thought` (278, of which
+251 were non-empty), `agent_message` (60), and `tool_call` (386 across `execute`,
+`read`, `edit`, `search`, and `other` kinds; 352 `completed`, 25 `failed`, and
+9 `pending` with empty content). Tool-call `content` arrays included both
+`content` text wrappers (368) and `diff` entries (20, covering both edits and
+`oldText: null` file creations). All 26 files normalized cleanly (1,152 records:
+26 `meta`, 52 `user`, 251 `reasoning`, 60 `assistant`, 386 `assistant-tool-call`,
+and 377 `tool`), passing runtime validation, trajectory-v1 JSON Schema, and
+canonical JSON Schema with caller-supplied `sourceContext.groupId`.
+
+Sanitized happy-path and cleanup fixtures additionally cover `rawInput` /
+`rawOutput`, direct text and image content blocks, `terminal` items, missing
+`tool_call_id` fallback linkage, non-terminal `pending` tool calls, malformed
+lines, unsupported events, and required canonical grouping.
+

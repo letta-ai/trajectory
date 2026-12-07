@@ -12,6 +12,8 @@ import {
 import type { NormalizeResult, TrajectorySource } from "../src/index.js";
 
 const fixtures = [
+  { source: "acp", name: "acp/tool-calls" },
+  { source: "acp", name: "acp/cleanup" },
   { source: "atif", name: "atif/tool-calls" },
   { source: "atif", name: "atif/cleanup" },
   { source: "claude-code", name: "claude-code/tool-call" },
@@ -557,6 +559,15 @@ describe("public API", () => {
     expect(() =>
       normalizeTranscript({
         source: "cursor",
+        transcript: "{}",
+      }),
+    ).toThrow(expect.objectContaining({ code: "invalid_input" }));
+  });
+
+  test("rejects an invalid acp document shape", () => {
+    expect(() =>
+      normalizeTranscript({
+        source: "acp",
         transcript: "{}",
       }),
     ).toThrow(expect.objectContaining({ code: "invalid_input" }));

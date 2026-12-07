@@ -23,6 +23,8 @@ try:
 except ModuleNotFoundError:
     HAS_LANGGRAPH_SQLITE = False
 FIXTURES = (
+    ("acp", "acp/tool-calls", "input.jsonl"),
+    ("acp", "acp/cleanup", "input.jsonl"),
     ("atif", "atif/tool-calls", "input.json"),
     ("atif", "atif/cleanup", "input.json"),
     ("claude-code", "claude-code/tool-call", "input.jsonl"),

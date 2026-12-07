@@ -1,0 +1,87 @@
+{
+  "records": [
+    {
+      "role": "meta",
+      "source": "acp"
+    },
+    {
+      "role": "user",
+      "content": "Inspect the repo and bump the timeout in app.py.",
+      "timestamp": "2026-01-01T00:00:00.000Z"
+    },
+    {
+      "role": "reasoning",
+      "content": "Let's list the workspace files first.",
+      "timestamp": "2026-01-01T00:00:15.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "terminal:0",
+          "name": "execute",
+          "args": "{\"title\":\"List files: $ ls -l /workspace\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:00:30.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "terminal:0",
+      "content": "app.py\ntests.py",
+      "ok": true,
+      "timestamp": "2026-01-01T00:00:45.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "edit:1",
+          "name": "edit",
+          "args": "{\"title\":\"Update timeout in /workspace/app.py\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:01:00.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "edit:1",
+      "content": "diff /workspace/app.py\n--- old\ntimeout = 5\n\n+++ new\ntimeout = 30\n",
+      "ok": true,
+      "timestamp": "2026-01-01T00:01:15.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "terminal:2",
+          "name": "execute",
+          "args": "{\"title\":\"Run pytest\"}"
+        }
+      ],
+      "timestamp": "2026-01-01T00:01:30.000Z"
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "terminal:2",
+      "content": "AssertionError: expected 30",
+      "ok": false,
+      "timestamp": "2026-01-01T00:01:45.000Z"
+    },
+    {
+      "role": "assistant",
+      "content": "Updated timeout to 30, but pytest failed on the timeout assertion.",
+      "timestamp": "2026-01-01T00:02:00.000Z"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "timestamps_synthesized",
+      "message": "Synthesized timestamps for 9 normalized records.",
+      "count": 9
+    }
+  ]
+}

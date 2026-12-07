@@ -2,6 +2,7 @@ import type { ResolvedNormalizationBounds } from "./bounds.js";
 import type { ResolvedNormalizationFilters } from "./filters.js";
 
 export type TrajectorySource =
+  | "acp"
   | "atif"
   | "claude-code"
   | "codex"

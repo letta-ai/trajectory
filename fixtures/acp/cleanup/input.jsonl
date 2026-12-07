@@ -1,0 +1,9 @@
+not-json
+{"type":"session_update","detail":"ignored"}
+{"type":"user_message","text":"Create notes.txt and attach a screenshot."}
+{"type":"agent_thought","text":"   "}
+{"type":"tool_call","kind":"read","title":"Inspect preview","status":"completed","content":[{"text":"Preview ready"},{"type":"content","content":{"type":"image","mimeType":"image/png","data":"AAAA"}}]}
+{"type":"tool_call","tool_call_id":"tc_pending","kind":"other","title":"Wait for confirmation","status":"pending","content":[]}
+{"type":"tool_call","tool_call_id":"tc_raw","kind":"execute","title":"Run helper","rawInput":{"command":"echo hi"},"rawOutput":"hi\n","status":"completed","content":[]}
+{"type":"tool_call","tool_call_id":"tc_create","kind":"edit","title":"Create notes.txt","status":"completed","content":[{"type":"diff","path":"/workspace/notes.txt","oldText":null,"newText":"hello\n"},{"type":"terminal","terminalId":"term-1"}]}
+{"type":"agent_message","text":"Created notes.txt and captured the preview."}

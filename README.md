@@ -86,6 +86,7 @@ and is empty when the transcript required no recoverable cleanup.
 
 | `source` | Accepted input format | Normalized `meta.source` |
 | --- | --- | --- |
+| [`acp`](src/adapters/acp/) | ACP trajectory JSONL (`user_message`, `agent_thought`, `agent_message`, `tool_call`) | `acp` |
 | [`atif`](src/adapters/atif/) | ATIF-v1.0 through ATIF-v1.7 whole-trajectory JSON | `atif` |
 | [`claude-code`](src/adapters/claude-code/) | Native Claude Code JSONL | `claude-code` |
 | [`codex`](src/adapters/codex/) | Native Codex rollout JSONL | `codex` |
@@ -105,7 +106,7 @@ and is empty when the transcript required no recoverable cleanup.
 Tool result records may include `ok: boolean` when the source exposes an
 authoritative structured outcome, such as Pi/OpenClaw `isError`, Claude Code
 `is_error`, Letta Code `resultOk`, OpenHands/Cursor `is_error`,
-OpenCode/Gemini terminal state, or Copilot CLI `success`. The field is omitted
+ACP/OpenCode/Gemini terminal state, or Copilot CLI `success`. The field is omitted
 when the source does not expose a reliable status; result text is never
 interpreted as success or failure.
 
@@ -118,7 +119,7 @@ what the adapter drops.
 `listTrajectories()` enumerates the sessions in a source's standard local
 store, newest first, with cursor pagination. It is a discovery layer beside
 normalization — `normalizeTranscript()` itself never touches the filesystem.
-ATIF, Copilot CLI, Cursor, Gemini CLI, and OpenCode are export-only input
+ACP, ATIF, Copilot CLI, Cursor, Gemini CLI, and OpenCode are export-only input
 contracts and intentionally return `listing_unavailable`; callers locate and
 read the exports themselves.
 

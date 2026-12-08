@@ -11,6 +11,7 @@ from trajectory import (
     NodeUnavailableError,
     NormalizationError,
     SourceContext,
+    detect_source,
     list_trajectories,
     normalize_checkpoint,
     normalize_many,
@@ -305,6 +306,28 @@ class WrapperTests(unittest.TestCase):
         self.assertEqual(result["records"][-1]["content"], "It is sunny and 22 C in Paris.")
         self.assertNotIn("tool", [record["role"] for record in filtered["records"]])
         self.assertEqual(batch[0]["records"][1]["content"], "Basic thread")
+
+    def test_detect_source_and_auto_normalization(self) -> None:
+        self.assertEqual(
+            detect_source(fixture_text("acp/tool-calls", "input.jsonl")),
+            "acp",
+        )
+        self.assertEqual(
+            detect_source(fixture_text("claude-code/tool-call", "input.jsonl")),
+            "claude-code",
+        )
+        self.assertEqual(
+            detect_source(fixture_text("openclaw/tool-calls", "input.jsonl")),
+            "pi",
+        )
+        self.assertIsNone(detect_source("{}"))
+
+        expected = json.loads(fixture_text("acp/tool-calls", "expected.json"))
+        actual = normalize_transcript(
+            source="auto",
+            transcript=fixture_text("acp/tool-calls", "input.jsonl"),
+        )
+        self.assertEqual(actual, expected)
 
 
 if __name__ == "__main__":

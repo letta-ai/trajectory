@@ -1,11 +1,12 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
+  detectSource,
   listTrajectories,
   normalizeCheckpoint,
   normalizeTranscript,
 } from "./index.js";
 import type { ListTrajectoriesResult } from "./listing.js";
-import type { NormalizeResult } from "./types.js";
+import type { NormalizeResult, TranscriptTrajectorySource } from "./types.js";
 import { NormalizationError } from "./types.js";
 
 import { normalizeConversation, type NormalizeConversationResult } from "./conversations/index.js";
@@ -25,7 +26,14 @@ interface WireError {
 }
 
 type WireResult =
-  | { ok: true; result: NormalizeResult | ListTrajectoriesResult | NormalizeConversationResult }
+  | {
+      ok: true;
+      result:
+        | NormalizeResult
+        | ListTrajectoriesResult
+        | NormalizeConversationResult
+        | { source: TranscriptTrajectorySource | null };
+    }
   | { ok: false; error: WireError };
 
 async function main(): Promise<void> {
@@ -52,6 +60,17 @@ async function main(): Promise<void> {
           ...(request.channelName === undefined ? {} : { channelName: request.channelName }),
           ...(request.users === undefined ? {} : { users: request.users }),
         }) });
+        continue;
+      }
+      if (isObject(input) && "detect" in input) {
+        const req = input.detect;
+        if (!isObject(req) || typeof req.transcript !== "string") {
+          throw new NormalizationError(
+            "invalid_input",
+            "Expected a transcript string for source detection.",
+          );
+        }
+        results.push({ ok: true, result: { source: detectSource(req.transcript) } });
         continue;
       }
       const result =

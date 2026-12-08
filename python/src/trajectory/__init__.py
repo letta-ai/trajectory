@@ -6,6 +6,7 @@ from ._client import (
     normalize_checkpoint,
     normalize_many,
     normalize_transcript,
+    render_records,
 )
 from ._errors import NodeUnavailableError, NormalizationError, TrajectoryRuntimeError
 from ._types import (
@@ -28,6 +29,7 @@ from ._types import (
     NormalizeRequest,
     NormalizeResult,
     ObservationRecord,
+    RenderOptions,
     SourceContext,
     SystemMessagePolicy,
     SystemRecord,
@@ -66,6 +68,7 @@ __all__ = [
     "NormalizeResult",
     "ObservationRecord",
     "ReasoningRecord",
+    "RenderOptions",
     "SourceContext",
     "SystemMessagePolicy",
     "SystemRecord",
@@ -84,6 +87,7 @@ __all__ = [
     "normalize_many",
     "normalize_checkpoint",
     "normalize_transcript",
+    "render_records",
 ]
 
 __version__ = "0.4.4"

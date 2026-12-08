@@ -107,6 +107,16 @@ class NormalizeInput(_NormalizeInputOptional):
     transcript: str
 
 
+class RenderOptions(TypedDict, total=False):
+    maxToolArgChars: int | None
+    maxToolResultChars: int | None
+    maxMessageChars: int | None
+    strategy: ToolResultTruncationStrategy
+    omitReasoning: bool
+    omitTools: bool
+    omitSystem: bool
+
+
 class _DeepAgentsCheckpointLocationOptional(TypedDict, total=False):
     path: str
     pythonExecutable: str

@@ -2508,6 +2508,61 @@ function invalidFilters(message) {
   return new NormalizationError("invalid_input", message);
 }
 
+// src/text.ts
+function truncateText(text, limit, strategy) {
+  const textLength = codePointLength(text);
+  if (textLength <= limit)
+    return text;
+  let low = 0;
+  let high = Math.min(textLength - 1, limit);
+  let keep = -1;
+  let marker = "";
+  while (low <= high) {
+    const candidateKeep = Math.floor((low + high) / 2);
+    const candidateMarker = truncationMarker(textLength - candidateKeep);
+    if (candidateKeep + codePointLength(candidateMarker) <= limit) {
+      keep = candidateKeep;
+      marker = candidateMarker;
+      low = candidateKeep + 1;
+    } else {
+      high = candidateKeep - 1;
+    }
+  }
+  if (keep < 0) {
+    marker = sliceCodePoints("…", 0, limit);
+    keep = limit - codePointLength(marker);
+  }
+  if (strategy === "head") {
+    return sliceCodePoints(text, 0, keep) + marker;
+  }
+  const headLength = Math.ceil(keep / 2);
+  const tailLength = keep - headLength;
+  return sliceCodePoints(text, 0, headLength) + marker + (tailLength > 0 ? sliceCodePoints(text, textLength - tailLength, textLength) : "");
+}
+function truncationMarker(remaining) {
+  return `
+… [truncated, ${remaining} more chars]`;
+}
+function codePointLength(text) {
+  let length = 0;
+  for (const _character of text)
+    length += 1;
+  return length;
+}
+function sliceCodePoints(text, start, end) {
+  const stop = end ?? Number.POSITIVE_INFINITY;
+  let result = "";
+  let index = 0;
+  for (const character of text) {
+    if (index >= stop)
+      break;
+    if (index >= start)
+      result += character;
+    index += 1;
+  }
+  return result;
+}
+
 // src/validate.ts
 var TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})$/;
 var META_KEYS = new Set(["role", "source", "cwd", "git_branch", "model"]);
@@ -3198,59 +3253,6 @@ function wrapRawArgs(raw, limit) {
 }
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-function truncateText(text, limit, strategy) {
-  const textLength = codePointLength(text);
-  if (textLength <= limit)
-    return text;
-  let low = 0;
-  let high = Math.min(textLength - 1, limit);
-  let keep = -1;
-  let marker = "";
-  while (low <= high) {
-    const candidateKeep = Math.floor((low + high) / 2);
-    const candidateMarker = truncationMarker(textLength - candidateKeep);
-    if (candidateKeep + codePointLength(candidateMarker) <= limit) {
-      keep = candidateKeep;
-      marker = candidateMarker;
-      low = candidateKeep + 1;
-    } else {
-      high = candidateKeep - 1;
-    }
-  }
-  if (keep < 0) {
-    marker = sliceCodePoints("…", 0, limit);
-    keep = limit - codePointLength(marker);
-  }
-  if (strategy === "head") {
-    return sliceCodePoints(text, 0, keep) + marker;
-  }
-  const headLength = Math.ceil(keep / 2);
-  const tailLength = keep - headLength;
-  return sliceCodePoints(text, 0, headLength) + marker + (tailLength > 0 ? sliceCodePoints(text, textLength - tailLength, textLength) : "");
-}
-function truncationMarker(remaining) {
-  return `
-… [truncated, ${remaining} more chars]`;
-}
-function codePointLength(text) {
-  let length = 0;
-  for (const _character of text)
-    length += 1;
-  return length;
-}
-function sliceCodePoints(text, start, end) {
-  const stop = end ?? Number.POSITIVE_INFINITY;
-  let result = "";
-  let index = 0;
-  for (const character of text) {
-    if (index >= stop)
-      break;
-    if (index >= start)
-      result += character;
-    index += 1;
-  }
-  return result;
 }
 
 // src/detect.ts
@@ -4212,6 +4214,210 @@ function decodeCursor(cursor) {
 function invalidCursor() {
   return new NormalizationError("invalid_input", "cursor is not a valid trajectory-listing cursor.");
 }
+// src/render.ts
+var DEFAULT_RENDER_OPTIONS = Object.freeze({
+  maxToolArgChars: 400,
+  maxToolResultChars: 600,
+  maxMessageChars: null,
+  strategy: "head-tail",
+  omitReasoning: false,
+  omitTools: false,
+  omitSystem: false
+});
+var KNOWN_RENDER_OPTION_KEYS = [
+  "maxToolArgChars",
+  "maxToolResultChars",
+  "maxMessageChars",
+  "strategy",
+  "omitReasoning",
+  "omitTools",
+  "omitSystem"
+];
+function resolveRenderOptions(options) {
+  if (options === undefined)
+    return { ...DEFAULT_RENDER_OPTIONS };
+  if (options === null || typeof options !== "object" || Array.isArray(options)) {
+    throw invalidRenderOption("render options must be an object.");
+  }
+  const unknown = Object.keys(options).find((key) => !KNOWN_RENDER_OPTION_KEYS.includes(key));
+  if (unknown !== undefined) {
+    throw invalidRenderOption(`render options contain unknown option ${JSON.stringify(unknown)}.`);
+  }
+  const maxToolArgChars = resolveCharLimit(options.maxToolArgChars, DEFAULT_RENDER_OPTIONS.maxToolArgChars, "maxToolArgChars");
+  const maxToolResultChars = resolveCharLimit(options.maxToolResultChars, DEFAULT_RENDER_OPTIONS.maxToolResultChars, "maxToolResultChars");
+  const maxMessageChars = resolveCharLimit(options.maxMessageChars, DEFAULT_RENDER_OPTIONS.maxMessageChars, "maxMessageChars");
+  const strategy = options.strategy ?? DEFAULT_RENDER_OPTIONS.strategy;
+  if (strategy !== "head" && strategy !== "head-tail") {
+    throw invalidRenderOption('strategy must be either "head" or "head-tail".');
+  }
+  const omitReasoning = resolveBoolean(options.omitReasoning, DEFAULT_RENDER_OPTIONS.omitReasoning, "omitReasoning");
+  const omitTools = resolveBoolean(options.omitTools, DEFAULT_RENDER_OPTIONS.omitTools, "omitTools");
+  const omitSystem = resolveBoolean(options.omitSystem, DEFAULT_RENDER_OPTIONS.omitSystem, "omitSystem");
+  return {
+    maxToolArgChars,
+    maxToolResultChars,
+    maxMessageChars,
+    strategy,
+    omitReasoning,
+    omitTools,
+    omitSystem
+  };
+}
+function renderTranscript(records, options) {
+  if (!Array.isArray(records)) {
+    throw invalidRenderOption("records must be an array of normalized records.");
+  }
+  const items = records;
+  const resolved = resolveRenderOptions(options);
+  const blocks = [];
+  let previousKind;
+  for (const record of items) {
+    if (!record || typeof record !== "object")
+      continue;
+    if (record.role === "meta") {
+      blocks.push({ text: formatMetaHeader(record) });
+      previousKind = "meta";
+      continue;
+    }
+    if (record.role === "system") {
+      if (resolved.omitSystem)
+        continue;
+      blocks.push({
+        text: `[SYSTEM]
+${applyLimit(record.content, resolved.maxMessageChars, resolved.strategy)}`
+      });
+      previousKind = "system";
+      continue;
+    }
+    if (record.role === "user") {
+      blocks.push({
+        text: `[USER]
+${applyLimit(record.content, resolved.maxMessageChars, resolved.strategy)}`
+      });
+      previousKind = "user";
+      continue;
+    }
+    if (record.role === "reasoning") {
+      if (resolved.omitReasoning)
+        continue;
+      blocks.push({
+        text: `[REASONING]
+${applyLimit(record.content, resolved.maxMessageChars, resolved.strategy)}`
+      });
+      previousKind = "reasoning";
+      continue;
+    }
+    if (record.role === "observation") {
+      if (resolved.omitTools)
+        continue;
+      blocks.push({
+        text: `[OBS]
+${applyLimit(record.content, resolved.maxToolResultChars, resolved.strategy)}`
+      });
+      previousKind = "observation";
+      continue;
+    }
+    if (record.role === "assistant") {
+      if (record.content === null) {
+        if (resolved.omitTools)
+          continue;
+        const lines = record.tool_calls.map((call) => `-> ${call.name}(${applyLimit(call.args, resolved.maxToolArgChars, resolved.strategy)})`);
+        blocks.push({ text: lines.join(`
+`) });
+        previousKind = "tool_call";
+        continue;
+      }
+      blocks.push({
+        text: `[ASST]
+${applyLimit(record.content, resolved.maxMessageChars, resolved.strategy)}`
+      });
+      previousKind = "assistant";
+      continue;
+    }
+    if (record.role === "tool") {
+      if (resolved.omitTools)
+        continue;
+      const prefix = record.ok === false ? "<= [ERR]" : "<=";
+      const body = record.content === "" ? "(empty)" : applyLimit(record.content, resolved.maxToolResultChars, resolved.strategy);
+      blocks.push({
+        text: `${prefix} ${body}`,
+        attachToPrevious: previousKind === "tool_call" || previousKind === "tool"
+      });
+      previousKind = "tool";
+    }
+  }
+  let output = "";
+  for (let index = 0;index < blocks.length; index += 1) {
+    const block = blocks[index];
+    if (block === undefined)
+      continue;
+    if (index > 0) {
+      output += block.attachToPrevious ? `
+` : `
+
+`;
+    }
+    output += block.text;
+  }
+  return output;
+}
+function formatMetaHeader(meta) {
+  const parts = [meta.source];
+  if (meta.model)
+    parts.push(`model=${meta.model}`);
+  if (meta.cwd)
+    parts.push(`cwd=${meta.cwd}`);
+  if (meta.git_branch)
+    parts.push(`branch=${meta.git_branch}`);
+  return `# ${parts.join(" | ")}`;
+}
+function applyLimit(text, limit, strategy) {
+  return limit === null ? text : truncateText(text, limit, strategy);
+}
+function resolveCharLimit(value, fallback, name) {
+  if (value === undefined)
+    return fallback;
+  if (value === null)
+    return null;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw invalidRenderOption(`${name} must be a positive safe integer or null.`);
+  }
+  return value;
+}
+function resolveBoolean(value, fallback, name) {
+  if (value === undefined)
+    return fallback;
+  if (typeof value !== "boolean") {
+    throw invalidRenderOption(`${name} must be a boolean.`);
+  }
+  return value;
+}
+function invalidRenderOption(message) {
+  return new NormalizationError("invalid_input", message);
+}
+function extractNormalizedRecords(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("[") && !trimmed.startsWith("{"))
+    return null;
+  let parsed;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+  if (isMetaRecordArray(parsed))
+    return parsed;
+  if (isObject(parsed) && isMetaRecordArray(parsed.records)) {
+    return parsed.records;
+  }
+  return null;
+}
+function isMetaRecordArray(value) {
+  if (!Array.isArray(value) || value.length === 0)
+    return false;
+  const first = value[0];
+  return isObject(first) && first.role === "meta" && typeof first.source === "string" && first.source.length > 0;
+}
 
 // src/index.ts
 var ADAPTERS = {
@@ -4763,6 +4969,42 @@ async function main() {
           throw new NormalizationError("invalid_input", "Expected a transcript string for source detection.");
         }
         results.push({ ok: true, result: { source: detectSource(req.transcript) } });
+        continue;
+      }
+      if (isObject(input) && "render" in input) {
+        const req = input.render;
+        if (!isObject(req) || !Array.isArray(req.records)) {
+          throw new NormalizationError("invalid_input", "Expected a records array to render.");
+        }
+        results.push({
+          ok: true,
+          result: {
+            text: renderTranscript(req.records, req.options)
+          }
+        });
+        continue;
+      }
+      if (isObject(input) && "renderInput" in input) {
+        const req = input.renderInput;
+        if (!isObject(req) || typeof req.raw !== "string") {
+          throw new NormalizationError("invalid_input", "Expected raw transcript or normalized JSON text to render.");
+        }
+        const explicitSource = typeof req.source === "string" ? req.source : undefined;
+        const preNormalized = explicitSource === undefined ? extractNormalizedRecords(req.raw) : null;
+        const records = preNormalized ?? normalizeTranscript({
+          source: explicitSource ?? "auto",
+          transcript: req.raw,
+          bounds: {
+            toolArguments: { maxCharacters: null },
+            toolResults: { maxCharacters: null }
+          }
+        }).records;
+        results.push({
+          ok: true,
+          result: {
+            text: renderTranscript(records, req.options)
+          }
+        });
         continue;
       }
       const result = input !== null && typeof input === "object" && "list" in input ? await listTrajectories(input.list) : input !== null && typeof input === "object" && ("source" in input) && input.source === "deepagents" ? await normalizeCheckpoint(input) : normalizeTranscript(input);

@@ -15,6 +15,7 @@ from typing import cast
 from ._errors import NodeUnavailableError, NormalizationError, TrajectoryRuntimeError
 from ._types import (
     AnyTrajectorySource,
+    AutoTrajectorySource,
     ListTrajectoriesResult,
     NormalizationBounds,
     NormalizationFilters,
@@ -31,9 +32,23 @@ _MINIMUM_NODE_MAJOR = 20
 _CLI_PATH = Path(__file__).parent / "_vendor" / "trajectory-cli.mjs"
 
 
+def detect_source(transcript: str) -> TrajectorySource | None:
+    """Identify the native transcript source from raw transcript text.
+
+    Returns ``None`` when the input does not match a supported source format.
+    """
+
+    result = cast(
+        dict[str, object],
+        normalize_many([cast(NormalizeRequest, {"detect": {"transcript": transcript}})])[0],
+    )
+    source = result.get("source")
+    return cast(TrajectorySource, source) if isinstance(source, str) else None
+
+
 def normalize_transcript(
     *,
-    source: TrajectorySource,
+    source: AutoTrajectorySource,
     transcript: str,
     bounds: NormalizationBounds | None = None,
     filters: NormalizationFilters | None = None,

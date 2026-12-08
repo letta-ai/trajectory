@@ -162,6 +162,16 @@ The public function is:
 normalizeTranscript(input: NormalizeInput): NormalizeResult
 ```
 
+## Source detection
+
+`detectSource(transcript)` (Python: `detect_source(transcript)`) identifies a
+supported transcript source from raw content, or returns `null` / `None` when
+unrecognized. `pi`, `openclaw`, and `omp` share the same pi-agent session wire
+format and detect as `"pi"`. `normalizeTranscript` (and Python
+`normalize_transcript` / `normalize_many`) also accept `source: "auto"`;
+`normalizeToCanonical` requires an explicit source so canonical record
+identities never depend on format sniffing.
+
 ## Imported conversations (separate API)
 
 Slack channels are multi-party conversations, not agent execution traces. They use

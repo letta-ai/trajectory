@@ -1,6 +1,7 @@
 """Normalize native agent transcripts using the canonical trajectory runtime."""
 
 from ._client import (
+    detect_source,
     list_trajectories,
     normalize_checkpoint,
     normalize_many,
@@ -11,6 +12,7 @@ from ._types import (
     AssistantMessageRecord,
     AssistantToolCallRecord,
     AnyTrajectorySource,
+    AutoTrajectorySource,
     CheckpointTrajectorySource,
     DeepAgentsCheckpointInput,
     DeepAgentsCheckpointLocation,
@@ -45,6 +47,7 @@ __all__ = [
     "AssistantMessageRecord",
     "AssistantToolCallRecord",
     "AnyTrajectorySource",
+    "AutoTrajectorySource",
     "CheckpointTrajectorySource",
     "DeepAgentsCheckpointInput",
     "DeepAgentsCheckpointLocation",
@@ -76,6 +79,7 @@ __all__ = [
     "TrajectoryRuntimeError",
     "TrajectorySource",
     "UserRecord",
+    "detect_source",
     "list_trajectories",
     "normalize_many",
     "normalize_checkpoint",

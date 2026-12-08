@@ -1,6 +1,9 @@
 import json
 import importlib.util
+import os
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -16,6 +19,7 @@ from trajectory import (
     normalize_checkpoint,
     normalize_many,
     normalize_transcript,
+    render_records,
 )
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -328,6 +332,130 @@ class WrapperTests(unittest.TestCase):
             transcript=fixture_text("acp/tool-calls", "input.jsonl"),
         )
         self.assertEqual(actual, expected)
+
+    def test_render_records_and_python_cli(self) -> None:
+        long_output = "HEAD_" + ("x" * 3200) + "_TAIL"
+        raw = "\n".join(
+            [
+                json.dumps({"type": "user_message", "text": "Run the suite"}),
+                json.dumps({"type": "agent_thought", "text": "Checking files"}),
+                json.dumps(
+                    {
+                        "type": "tool_call",
+                        "tool_call_id": "t1",
+                        "kind": "execute",
+                        "title": "pytest",
+                        "status": "failed",
+                        "content": [
+                            {"type": "content", "content": {"type": "text", "text": long_output}}
+                        ],
+                    }
+                ),
+                json.dumps({"type": "agent_message", "text": "Tests failed."}),
+            ]
+        )
+        normalized = normalize_transcript(
+            source="auto",
+            transcript=raw,
+            bounds={"toolResults": {"maxCharacters": None}},
+        )
+
+        compact = render_records(normalized["records"])
+        self.assertIn("HEAD_", compact)
+        self.assertIn("_TAIL", compact)
+        self.assertIn("truncated,", compact)
+        self.assertIn("<= [ERR]", compact)
+        self.assertIn("[REASONING]", compact)
+
+        unlimited = render_records(
+            normalized["records"],
+            max_tool_result_chars=None,
+            omit_reasoning=True,
+        )
+        self.assertIn(long_output, unlimited)
+        self.assertNotIn("[REASONING]", unlimited)
+
+        dialog = render_records(
+            normalized["records"],
+            omit_reasoning=True,
+            omit_tools=True,
+        )
+        self.assertNotIn("-> execute", dialog)
+        self.assertIn("[USER]\nRun the suite", dialog)
+        self.assertIn("[ASST]\nTests failed.", dialog)
+
+        env = {**os.environ, "PYTHONPATH": str(ROOT / "python" / "src")}
+        with tempfile.TemporaryDirectory() as directory:
+            raw_path = Path(directory) / "raw.jsonl"
+            raw_path.write_text(raw + "\n", encoding="utf-8")
+
+            detect_proc = subprocess.run(
+                [sys.executable, "-m", "trajectory", "detect", str(raw_path)],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(detect_proc.returncode, 0, detect_proc.stderr)
+            self.assertEqual(detect_proc.stdout.strip(), "acp")
+
+            render_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "trajectory",
+                    "render",
+                    str(raw_path),
+                    "--obs",
+                    "0",
+                    "--omit-reasoning",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(render_proc.returncode, 0, render_proc.stderr)
+            self.assertEqual(render_proc.stdout.rstrip("\n"), unlimited)
+
+            norm_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "trajectory",
+                    "normalize",
+                    str(raw_path),
+                    "--obs",
+                    "0",
+                    "--records-only",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(norm_proc.returncode, 0, norm_proc.stderr)
+            norm_path = Path(directory) / "norm.json"
+            norm_path.write_text(norm_proc.stdout, encoding="utf-8")
+
+            render_norm_proc = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "trajectory",
+                    "render",
+                    str(norm_path),
+                    "--obs",
+                    "0",
+                    "--omit-reasoning",
+                ],
+                env=env,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(render_norm_proc.returncode, 0, render_norm_proc.stderr)
+            self.assertEqual(render_norm_proc.stdout, render_proc.stdout)
 
 
 if __name__ == "__main__":

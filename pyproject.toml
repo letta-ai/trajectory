@@ -24,6 +24,9 @@ classifiers = [
 [project.urls]
 Repository = "https://github.com/letta-ai/trajectory"
 
+[project.scripts]
+trajectory = "trajectory._cli:main"
+
 [project.optional-dependencies]
 deepagents = [
   "langgraph>=1.1,<2",

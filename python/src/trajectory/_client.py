@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from functools import lru_cache
 from pathlib import Path
 from typing import cast
@@ -20,16 +20,20 @@ from ._types import (
     NormalizationBounds,
     NormalizationFilters,
     NormalizationErrorCode,
+    NormalizedRecord,
     NormalizeInput,
     NormalizeRequest,
     NormalizeResult,
+    RenderOptions,
     SourceContext,
+    ToolResultTruncationStrategy,
     TrajectorySource,
 )
 
 _PROTOCOL_VERSION = 1
 _MINIMUM_NODE_MAJOR = 20
 _CLI_PATH = Path(__file__).parent / "_vendor" / "trajectory-cli.mjs"
+_UNSET = object()
 
 
 def detect_source(transcript: str) -> TrajectorySource | None:
@@ -44,6 +48,69 @@ def detect_source(transcript: str) -> TrajectorySource | None:
     )
     source = result.get("source")
     return cast(TrajectorySource, source) if isinstance(source, str) else None
+
+
+def render_records(
+    records: Sequence[NormalizedRecord],
+    *,
+    max_tool_arg_chars: int | None | object = _UNSET,
+    max_tool_result_chars: int | None | object = _UNSET,
+    max_message_chars: int | None | object = _UNSET,
+    strategy: ToolResultTruncationStrategy | None = None,
+    omit_reasoning: bool = False,
+    omit_tools: bool = False,
+    omit_system: bool = False,
+) -> str:
+    """Render normalized trajectory records as compact, readable text."""
+
+    options: RenderOptions = {}
+    if max_tool_arg_chars is not _UNSET:
+        options["maxToolArgChars"] = cast(int | None, max_tool_arg_chars)
+    if max_tool_result_chars is not _UNSET:
+        options["maxToolResultChars"] = cast(int | None, max_tool_result_chars)
+    if max_message_chars is not _UNSET:
+        options["maxMessageChars"] = cast(int | None, max_message_chars)
+    if strategy is not None:
+        options["strategy"] = strategy
+    if omit_reasoning:
+        options["omitReasoning"] = True
+    if omit_tools:
+        options["omitTools"] = True
+    if omit_system:
+        options["omitSystem"] = True
+
+    payload: dict[str, object] = {"records": list(records)}
+    if options:
+        payload["options"] = options
+    result = cast(
+        dict[str, object],
+        normalize_many([cast(NormalizeRequest, {"render": payload})])[0],
+    )
+    text = result.get("text")
+    if not isinstance(text, str):
+        raise TrajectoryRuntimeError("The trajectory runtime returned invalid rendered text.")
+    return text
+
+
+def _render_raw_input(
+    raw: str,
+    *,
+    source: AutoTrajectorySource | None = None,
+    options: RenderOptions | None = None,
+) -> str:
+    payload: dict[str, object] = {"raw": raw}
+    if source is not None:
+        payload["source"] = source
+    if options:
+        payload["options"] = options
+    result = cast(
+        dict[str, object],
+        normalize_many([cast(NormalizeRequest, {"renderInput": payload})])[0],
+    )
+    text = result.get("text")
+    if not isinstance(text, str):
+        raise TrajectoryRuntimeError("The trajectory runtime returned invalid rendered text.")
+    return text
 
 
 def normalize_transcript(

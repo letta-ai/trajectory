@@ -228,6 +228,12 @@ export {
 export { DEFAULT_NORMALIZATION_BOUNDS } from "./bounds.js";
 export { DEFAULT_NORMALIZATION_FILTERS } from "./filters.js";
 export { detectSource } from "./detect.js";
+export {
+  DEFAULT_RENDER_OPTIONS,
+  renderTranscript,
+  type RenderOptions,
+  type ResolvedRenderOptions,
+} from "./render.js";
 export { validateTranscript } from "./validate.js";
 export {
   NormalizationError,

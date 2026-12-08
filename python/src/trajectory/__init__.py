@@ -1,16 +1,19 @@
 """Normalize native agent transcripts using the canonical trajectory runtime."""
 
 from ._client import (
+    detect_source,
     list_trajectories,
     normalize_checkpoint,
     normalize_many,
     normalize_transcript,
+    render_records,
 )
 from ._errors import NodeUnavailableError, NormalizationError, TrajectoryRuntimeError
 from ._types import (
     AssistantMessageRecord,
     AssistantToolCallRecord,
     AnyTrajectorySource,
+    AutoTrajectorySource,
     CheckpointTrajectorySource,
     DeepAgentsCheckpointInput,
     DeepAgentsCheckpointLocation,
@@ -26,6 +29,7 @@ from ._types import (
     NormalizeRequest,
     NormalizeResult,
     ObservationRecord,
+    RenderOptions,
     SourceContext,
     SystemMessagePolicy,
     SystemRecord,
@@ -45,6 +49,7 @@ __all__ = [
     "AssistantMessageRecord",
     "AssistantToolCallRecord",
     "AnyTrajectorySource",
+    "AutoTrajectorySource",
     "CheckpointTrajectorySource",
     "DeepAgentsCheckpointInput",
     "DeepAgentsCheckpointLocation",
@@ -63,6 +68,7 @@ __all__ = [
     "NormalizeResult",
     "ObservationRecord",
     "ReasoningRecord",
+    "RenderOptions",
     "SourceContext",
     "SystemMessagePolicy",
     "SystemRecord",
@@ -76,10 +82,12 @@ __all__ = [
     "TrajectoryRuntimeError",
     "TrajectorySource",
     "UserRecord",
+    "detect_source",
     "list_trajectories",
     "normalize_many",
     "normalize_checkpoint",
     "normalize_transcript",
+    "render_records",
 ]
 
 __version__ = "0.4.4"

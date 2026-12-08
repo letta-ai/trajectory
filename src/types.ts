@@ -20,6 +20,8 @@ export type TrajectorySource =
 
 export type TranscriptTrajectorySource = TrajectorySource;
 
+export type AutoTrajectorySource = TranscriptTrajectorySource | "auto";
+
 export type CheckpointTrajectorySource = "deepagents";
 
 export type AnyTrajectorySource =
@@ -87,6 +89,14 @@ export interface SourceContext {
 }
 
 export interface NormalizeInput {
+  source: AutoTrajectorySource;
+  transcript: string;
+  bounds?: NormalizationBounds;
+  filters?: NormalizationFilters;
+  sourceContext?: SourceContext;
+}
+
+export interface CanonicalNormalizeInput {
   source: TranscriptTrajectorySource;
   transcript: string;
   bounds?: NormalizationBounds;

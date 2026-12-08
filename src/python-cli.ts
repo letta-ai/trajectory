@@ -1,15 +1,24 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import {
+  detectSource,
   listTrajectories,
   normalizeCheckpoint,
   normalizeTranscript,
+  renderTranscript,
+  type RenderOptions,
 } from "./index.js";
 import type { ListTrajectoriesResult } from "./listing.js";
-import type { NormalizeResult } from "./types.js";
+import type {
+  AutoTrajectorySource,
+  NormalizedRecord,
+  NormalizeResult,
+  TranscriptTrajectorySource,
+} from "./types.js";
 import { NormalizationError } from "./types.js";
 
 import { normalizeConversation, type NormalizeConversationResult } from "./conversations/index.js";
 import { isObject } from "./adapters/shared.js";
+import { extractNormalizedRecords } from "./render.js";
 
 const PROTOCOL_VERSION = 1;
 
@@ -25,7 +34,15 @@ interface WireError {
 }
 
 type WireResult =
-  | { ok: true; result: NormalizeResult | ListTrajectoriesResult | NormalizeConversationResult }
+  | {
+      ok: true;
+      result:
+        | NormalizeResult
+        | ListTrajectoriesResult
+        | NormalizeConversationResult
+        | { source: TranscriptTrajectorySource | null }
+        | { text: string };
+    }
   | { ok: false; error: WireError };
 
 async function main(): Promise<void> {
@@ -52,6 +69,71 @@ async function main(): Promise<void> {
           ...(request.channelName === undefined ? {} : { channelName: request.channelName }),
           ...(request.users === undefined ? {} : { users: request.users }),
         }) });
+        continue;
+      }
+      if (isObject(input) && "detect" in input) {
+        const req = input.detect;
+        if (!isObject(req) || typeof req.transcript !== "string") {
+          throw new NormalizationError(
+            "invalid_input",
+            "Expected a transcript string for source detection.",
+          );
+        }
+        results.push({ ok: true, result: { source: detectSource(req.transcript) } });
+        continue;
+      }
+      if (isObject(input) && "render" in input) {
+        const req = input.render;
+        if (!isObject(req) || !Array.isArray(req.records)) {
+          throw new NormalizationError(
+            "invalid_input",
+            "Expected a records array to render.",
+          );
+        }
+        results.push({
+          ok: true,
+          result: {
+            text: renderTranscript(
+              req.records as NormalizedRecord[],
+              req.options as RenderOptions | undefined,
+            ),
+          },
+        });
+        continue;
+      }
+      if (isObject(input) && "renderInput" in input) {
+        const req = input.renderInput;
+        if (!isObject(req) || typeof req.raw !== "string") {
+          throw new NormalizationError(
+            "invalid_input",
+            "Expected raw transcript or normalized JSON text to render.",
+          );
+        }
+        const explicitSource =
+          typeof req.source === "string"
+            ? (req.source as AutoTrajectorySource)
+            : undefined;
+        const preNormalized =
+          explicitSource === undefined ? extractNormalizedRecords(req.raw) : null;
+        const records =
+          preNormalized ??
+          normalizeTranscript({
+            source: explicitSource ?? "auto",
+            transcript: req.raw,
+            bounds: {
+              toolArguments: { maxCharacters: null },
+              toolResults: { maxCharacters: null },
+            },
+          }).records;
+        results.push({
+          ok: true,
+          result: {
+            text: renderTranscript(
+              records,
+              req.options as RenderOptions | undefined,
+            ),
+          },
+        });
         continue;
       }
       const result =

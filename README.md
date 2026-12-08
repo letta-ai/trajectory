@@ -162,6 +162,33 @@ The public function is:
 normalizeTranscript(input: NormalizeInput): NormalizeResult
 ```
 
+## Source detection, compact rendering, and CLI
+
+`detectSource(transcript)` (Python: `detect_source(transcript)`) identifies a
+supported transcript source from raw content, or returns `null` / `None` when
+unrecognized. `pi`, `openclaw`, and `omp` share the same pi-agent session wire
+format and detect as `"pi"`. `normalizeTranscript` (and Python
+`normalize_transcript` / `normalize_many`) also accept `source: "auto"`;
+`normalizeToCanonical` requires an explicit source so canonical record
+identities never depend on format sniffing.
+
+`renderTranscript(records, options?)` (Python: `render_records(records, ...)`)
+projects `NormalizedRecord[]` into compact, readable text (`[USER]`, `[ASST]`,
+`[REASONING]`, `-> tool(args)`, `<= output`, `[OBS]`). By default, messages
+stay untruncated (`maxMessageChars: null`), while tool arguments (400 chars)
+and tool results (600 chars) are bounded using `head-tail` truncation. Set a
+limit to `null` (or `0` on the CLI) for unlimited output, or pass
+`omitReasoning` / `omitTools` / `omitSystem`.
+
+Both packages ship a `trajectory` CLI (also runnable as `python3 -m trajectory`):
+
+```sh
+trajectory detect raw.jsonl
+trajectory normalize raw.jsonl --records-only > normalized.json
+trajectory render normalized.json --args 400 --obs 600 --omit-reasoning
+trajectory render raw.jsonl --obs 0
+```
+
 ## Imported conversations (separate API)
 
 Slack channels are multi-party conversations, not agent execution traces. They use

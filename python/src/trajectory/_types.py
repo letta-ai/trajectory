@@ -5,6 +5,9 @@ from typing import Literal, TypedDict, Union
 TrajectorySource = Literal[
     "acp", "atif", "claude-code", "codex", "copilot-cli", "cursor", "droid", "gemini-cli", "hermes", "letta-code", "omp", "openclaw", "opencode", "openhands", "pi"
 ]
+AutoTrajectorySource = Literal[
+    "auto", "acp", "atif", "claude-code", "codex", "copilot-cli", "cursor", "droid", "gemini-cli", "hermes", "letta-code", "omp", "openclaw", "opencode", "openhands", "pi"
+]
 CheckpointTrajectorySource = Literal["deepagents"]
 AnyTrajectorySource = Literal[
     "acp", "atif", "claude-code", "codex", "copilot-cli", "cursor", "droid", "gemini-cli", "hermes", "letta-code", "omp", "openclaw", "opencode", "openhands", "pi", "deepagents"
@@ -100,8 +103,18 @@ class _NormalizeInputOptional(TypedDict, total=False):
 
 
 class NormalizeInput(_NormalizeInputOptional):
-    source: TrajectorySource
+    source: AutoTrajectorySource
     transcript: str
+
+
+class RenderOptions(TypedDict, total=False):
+    maxToolArgChars: int | None
+    maxToolResultChars: int | None
+    maxMessageChars: int | None
+    strategy: ToolResultTruncationStrategy
+    omitReasoning: bool
+    omitTools: bool
+    omitSystem: bool
 
 
 class _DeepAgentsCheckpointLocationOptional(TypedDict, total=False):

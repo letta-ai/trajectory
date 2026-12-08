@@ -22,8 +22,10 @@ import {
   normalizeDecodedSession,
   normalizeDecodedSessionInternal,
 } from "./core.js";
+import { detectSource } from "./detect.js";
 import type { DecodedSession, SourceAdapter } from "./internal.js";
 import type {
+  CanonicalNormalizeInput,
   CanonicalResult,
   NormalizeInput,
   NormalizeResult,
@@ -49,7 +51,11 @@ const ADAPTERS: Record<TranscriptTrajectorySource, SourceAdapter> = {
   omp: ompAdapter,
 };
 
-function decodeTranscript(input: NormalizeInput): {
+function decodeTranscript(
+  input: NormalizeInput,
+  allowAuto: boolean,
+): {
+  source: TranscriptTrajectorySource;
   decoded: DecodedSession;
   bounds: ResolvedNormalizationBounds;
   filters: ResolvedNormalizationFilters;
@@ -64,7 +70,27 @@ function decodeTranscript(input: NormalizeInput): {
     );
   }
 
-  const adapter = ADAPTERS[input.source];
+  let source: TranscriptTrajectorySource;
+  if (input.source === "auto") {
+    if (!allowAuto) {
+      throw new NormalizationError(
+        "invalid_input",
+        'Canonical normalization requires an explicit source; "auto" is not permitted.',
+      );
+    }
+    const detected = detectSource(input.transcript);
+    if (!detected) {
+      throw new NormalizationError(
+        "unknown_source",
+        "Could not detect a supported trajectory source from the input transcript.",
+      );
+    }
+    source = detected;
+  } else {
+    source = input.source;
+  }
+
+  const adapter = ADAPTERS[source];
   if (!adapter) {
     throw new NormalizationError(
       "unknown_source",
@@ -73,6 +99,7 @@ function decodeTranscript(input: NormalizeInput): {
   }
 
   return {
+    source,
     decoded: adapter.decode(input.transcript),
     bounds: resolveBounds(input.bounds),
     filters: resolveFilters(input.filters),
@@ -80,7 +107,7 @@ function decodeTranscript(input: NormalizeInput): {
 }
 
 export function normalizeTranscript(input: NormalizeInput): NormalizeResult {
-  const { decoded, bounds, filters } = decodeTranscript(input);
+  const { decoded, bounds, filters } = decodeTranscript(input, true);
   return normalizeDecodedSession(decoded, bounds, {
     partial: isPartialTranscript(input),
     filters,
@@ -93,8 +120,10 @@ export function normalizeTranscript(input: NormalizeInput): NormalizeResult {
  * unchanged; this is an additive, richer view carrying source-native identity,
  * ordering, and hashing metadata. See CANONICAL.md for the field contract.
  */
-export function normalizeToCanonical(input: NormalizeInput): CanonicalResult {
-  const { decoded, bounds, filters } = decodeTranscript(input);
+export function normalizeToCanonical(
+  input: CanonicalNormalizeInput,
+): CanonicalResult {
+  const { source, decoded, bounds, filters } = decodeTranscript(input, false);
   const baseByteOffset = input.sourceContext?.baseByteOffset ?? 0;
   // Partial (chunk) semantics are an explicit signal, decoupled from the byte
   // offset: a non-zero offset always implies a continuation, but an initial chunk
@@ -106,7 +135,7 @@ export function normalizeToCanonical(input: NormalizeInput): CanonicalResult {
     filters,
   });
   const groupId = resolveGroupId(
-    input.source,
+    source,
     internal.context.sourceGroupId,
     input.sourceContext?.groupId,
     internal.context.sourceGroupAmbiguous ?? false,
@@ -198,12 +227,21 @@ export {
 
 export { DEFAULT_NORMALIZATION_BOUNDS } from "./bounds.js";
 export { DEFAULT_NORMALIZATION_FILTERS } from "./filters.js";
+export { detectSource } from "./detect.js";
+export {
+  DEFAULT_RENDER_OPTIONS,
+  renderTranscript,
+  type RenderOptions,
+  type ResolvedRenderOptions,
+} from "./render.js";
 export { validateTranscript } from "./validate.js";
 export {
   NormalizationError,
   type AssistantMessageRecord,
   type AssistantToolCallRecord,
   type AnyTrajectorySource,
+  type AutoTrajectorySource,
+  type CanonicalNormalizeInput,
   type CanonicalRecord,
   type CanonicalRecordType,
   type CanonicalResult,

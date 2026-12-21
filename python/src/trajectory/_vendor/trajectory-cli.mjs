@@ -620,7 +620,6 @@ var TRANSPORT_TYPES = new Set([
   "ai-title",
   "agent-name",
   "permission-mode",
-  "attachment",
   "mode"
 ]);
 var claudeCodeAdapter = {
@@ -647,6 +646,9 @@ var claudeCodeAdapter = {
       if (typeof recordType === "string" && TRANSPORT_TYPES.has(recordType)) {
         continue;
       }
+      const queuedPrompt = recordType === "attachment" ? queuedUserPrompt(record.attachment) : undefined;
+      if (recordType === "attachment" && !queuedPrompt)
+        continue;
       const contextKey = {
         ts: parseTimestamp(record.timestamp)?.getTime() ?? Number.POSITIVE_INFINITY,
         tie: typeof record.uuid === "string" && record.uuid ? record.uuid : `@${byteOffset}`
@@ -665,6 +667,16 @@ var claudeCodeAdapter = {
       }
       if (standaloneSidechain && typeof record.agentId === "string" && record.agentId) {
         agentIds.add(record.agentId);
+      }
+      if (queuedPrompt) {
+        events.push({
+          ...messageEvent("user", queuedPrompt, line, parseTimestamp(record.timestamp)),
+          ...typeof record.uuid === "string" && record.uuid ? { sourceRecordId: record.uuid } : {},
+          sourceOffset: byteOffset,
+          sourceAnchorKind: "byte",
+          componentIndex: 0
+        });
+        continue;
       }
       if (recordType !== "user" && recordType !== "assistant")
         continue;
@@ -748,6 +760,16 @@ var claudeCodeAdapter = {
     };
   }
 };
+function queuedUserPrompt(attachment) {
+  if (!isObject(attachment) || attachment.type !== "queued_command")
+    return;
+  if (attachment.commandMode !== "prompt" || attachment.isMeta === true)
+    return;
+  const origin = isObject(attachment.origin) ? attachment.origin.kind : undefined;
+  if (origin !== undefined && origin !== "human")
+    return;
+  return blocksText(attachment.prompt) || undefined;
+}
 function isConversationalRecord(record) {
   return (record.type === "user" || record.type === "assistant") && isObject(record.message);
 }

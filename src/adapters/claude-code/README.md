@@ -12,6 +12,10 @@ calls by the native tool-use id. Images become `[image]`, and the
 and session context (cwd, git branch) is resolved from source chronology so it
 does not depend on transport-arrival order.
 
+Messages typed while Claude is working are stored as `queued_command`
+attachments instead of `user` rows. The adapter decodes the ones a person typed
+as user messages.
+
 Standalone subagent JSONL is also supported. Claude Code marks every
 conversational row in those files with `isSidechain: true`; when no ordinary
 conversation rows are present, the adapter treats the sidechain as the primary
@@ -29,6 +33,8 @@ Dropped input:
   reported with a `sidechain_record_dropped` diagnostic.
 - Transport/UI rows (`progress`, `summary`, `system`, `file-history-snapshot`,
   title/mode bookkeeping, and similar), skipped silently.
+- Other `attachment` rows, including queued task notifications and messages from
+  other agents, skipped silently.
 - Harness-noise user rows (local-command output, command wrappers), reported
   by the shared core as `noise_record_dropped`.
 

@@ -25,7 +25,6 @@ const TRANSPORT_TYPES = new Set([
   "ai-title",
   "agent-name",
   "permission-mode",
-  "attachment",
   "mode",
 ]);
 
@@ -68,6 +67,10 @@ export const claudeCodeAdapter: SourceAdapter = {
       if (typeof recordType === "string" && TRANSPORT_TYPES.has(recordType)) {
         continue;
       }
+      const queuedPrompt =
+        recordType === "attachment" ? queuedUserPrompt(record.attachment) : undefined;
+      if (recordType === "attachment" && !queuedPrompt) continue;
+
       const contextKey: ContextKey = {
         ts: parseTimestamp(record.timestamp)?.getTime() ?? Number.POSITIVE_INFINITY,
         tie:
@@ -95,6 +98,18 @@ export const claudeCodeAdapter: SourceAdapter = {
         agentIds.add(record.agentId);
       }
 
+      if (queuedPrompt) {
+        events.push({
+          ...messageEvent("user", queuedPrompt, line, parseTimestamp(record.timestamp)),
+          ...(typeof record.uuid === "string" && record.uuid
+            ? { sourceRecordId: record.uuid }
+            : {}),
+          sourceOffset: byteOffset,
+          sourceAnchorKind: "byte",
+          componentIndex: 0,
+        });
+        continue;
+      }
       if (recordType !== "user" && recordType !== "assistant") continue;
       if (!isObject(record.message)) continue;
 
@@ -225,6 +240,20 @@ export const claudeCodeAdapter: SourceAdapter = {
     };
   },
 };
+
+/**
+ * Text of a message the user typed while Claude was working. Claude Code stores
+ * these only as `queued_command` attachments, never as `user` rows. The same
+ * attachment also carries task notifications and messages from other agents,
+ * which are not user input.
+ */
+function queuedUserPrompt(attachment: unknown): string | undefined {
+  if (!isObject(attachment) || attachment.type !== "queued_command") return undefined;
+  if (attachment.commandMode !== "prompt" || attachment.isMeta === true) return undefined;
+  const origin = isObject(attachment.origin) ? attachment.origin.kind : undefined;
+  if (origin !== undefined && origin !== "human") return undefined;
+  return blocksText(attachment.prompt) || undefined;
+}
 
 function isConversationalRecord(record: Record<string, unknown>): boolean {
   return (

@@ -133,6 +133,60 @@ describe("source-native tool result status", () => {
     expect(tool?.role === "tool" ? tool.ok : undefined).toBe(true);
   });
 
+  test("keeps messages typed while Claude Code is working", () => {
+    const queued = (uuid: string, attachment: Record<string, unknown>) =>
+      JSON.stringify({
+        type: "attachment",
+        uuid,
+        timestamp: "2026-01-01T00:00:02.000Z",
+        attachment: { type: "queued_command", ...attachment },
+      });
+    const transcript = [
+      JSON.stringify({
+        type: "user",
+        uuid: "u1",
+        timestamp: "2026-01-01T00:00:00.000Z",
+        message: { role: "user", content: "run the tests" },
+      }),
+      JSON.stringify({
+        type: "assistant",
+        uuid: "a1",
+        timestamp: "2026-01-01T00:00:01.000Z",
+        message: { role: "assistant", content: [{ type: "text", text: "Running." }] },
+      }),
+      queued("q1", {
+        commandMode: "prompt",
+        origin: { kind: "human" },
+        prompt: "skip the slow ones",
+      }),
+      queued("q2", {
+        commandMode: "prompt",
+        prompt: [{ type: "text", text: "see this" }, { type: "image", source: {} }],
+      }),
+      queued("q3", {
+        commandMode: "task-notification",
+        origin: { kind: "task-notification" },
+        prompt: "background task finished",
+      }),
+      queued("q4", {
+        commandMode: "prompt",
+        origin: { kind: "peer" },
+        isMeta: true,
+        prompt: "message from another agent",
+      }),
+      JSON.stringify({
+        type: "attachment",
+        uuid: "x1",
+        attachment: { type: "edited_text_file", filename: "a.ts" },
+      }),
+    ].join("\n");
+
+    const { records } = normalizeTranscript({ source: "claude-code", transcript });
+    expect(
+      records.filter((record) => record.role === "user").map((record) => record.content),
+    ).toEqual(["run the tests", "skip the slow ones", "see this\n[image]"]);
+  });
+
   test("normalizes a resumed Claude Code export with multiple session ids", () => {
     const transcript = [
       JSON.stringify({

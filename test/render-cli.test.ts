@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -235,6 +236,31 @@ describe("CLI", () => {
       const unknownPath = join(dir, "unknown.txt");
       writeFileSync(unknownPath, "hello world\n");
       expect(runCli(["detect", unknownPath]).exitCode).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("writes output larger than the pipe buffer in full", () => {
+    const dir = mkdtempSync(join(tmpdir(), "trajectory-cli-"));
+    try {
+      const rawPath = join(dir, "raw.jsonl");
+      writeFileSync(
+        rawPath,
+        [
+          JSON.stringify({ type: "user_message", text: "Run check" }),
+          JSON.stringify({ type: "agent_message", text: "x".repeat(1_000_000) }),
+        ].join("\n") + "\n",
+      );
+
+      const child = spawnSync(
+        process.execPath,
+        [join(import.meta.dir, "../src/cli.ts"), "normalize", rawPath],
+        { encoding: "utf8", maxBuffer: 10_000_000 },
+      );
+
+      expect(child.status).toBe(0);
+      expect(child.stdout.length).toBe(runCli(["normalize", rawPath]).stdout.length);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
